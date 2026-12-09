@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local app state and trained artifacts
+ChurnIQ/data/*.sqlite3
+ChurnIQ/models/*.joblib
+
+# Streamlit secrets and local config
+.streamlit/secrets.toml
+ChurnIQ/.streamlit/secrets.toml
+
+# Editor/OS
+.vscode/
+.DS_Store
+Thumbs.db

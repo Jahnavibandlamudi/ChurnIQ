@@ -4,10 +4,10 @@ ChurnIQ is a local customer churn scoring workspace built with Streamlit, scikit
 
 ## Start the application
 
-Python 3.10 or later is recommended.
+Python 3.12 is recommended for local development and Streamlit Community Cloud.
 
 ```powershell
-py -m venv .venv
+py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 streamlit run app.py
@@ -40,21 +40,15 @@ The first start trains and saves a reproducible logistic-regression pipeline usi
 
 ## Push to GitHub and deploy
 
-The project is ready to publish from the ChurnIQ folder. The `.gitignore` excludes the local SQLite database, fitted pipeline, virtual environment, and Streamlit secrets.
+This repository keeps the Streamlit app in the `ChurnIQ/` subfolder. On Streamlit Community Cloud, select the GitHub repository, branch `main`, and entrypoint `ChurnIQ/app.py`; select Python 3.12 and add this in the app's Secrets field:
 
-1. Create an empty repository on GitHub. Do not initialize it with a README or other files.
-2. In the VS Code terminal, connect and push this project:
+```toml
+CHURNIQ_PUBLIC_DEMO = "true"
+```
 
-   ```powershell
-   git remote add origin https://github.com/YOUR-USERNAME/ChurnIQ.git
-   git push -u origin main
-   ```
+Public-demo mode permits individual example scoring but does not save those scores; it disables batch uploads, model training, and shared history. Use synthetic/example profiles only. The repository-level Streamlit configuration is in `../.streamlit/config.toml` and requirements are beside this app in `requirements.txt`.
 
-   Replace `YOUR-USERNAME` and the repository name with the destination you created. GitHub's [guide to adding local code](https://docs.github.com/en/migrations/importing-source-code/using-the-command-line-to-import-source-code/adding-locally-hosted-code-to-github) has the full workflow.
-
-3. To host a demo, sign in to [Streamlit Community Cloud](https://share.streamlit.io/) with GitHub, create an app from that repository, and choose branch `main` and entrypoint `app.py`. The app dependencies are declared in `requirements.txt`; Streamlit documents the [deployment steps](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy) and [dependency setup](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/app-dependencies).
-
-**Hosting limitation:** this app is single-user and has no authentication or tenant isolation. A hosted instance shares its local database among visitors, and local files may not provide durable storage on a hosted service. Use synthetic data for a public portfolio demo; do not upload real customer data to a public deployment. Production use needs authentication, isolated/persistent storage, and deployment-specific data controls.
+**Hosting limitation:** this app has no authentication or tenant isolation and is not for real customer data or operational decisions. Streamlit's local filesystem is not durable hosted storage. For real deployments, add authentication, isolated and persistent storage, and suitable data controls.
 
 ## Workflows
 

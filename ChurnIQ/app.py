@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import uuid
 from datetime import datetime, timezone
@@ -11,6 +12,7 @@ import numpy as np
 import pandas as pd
 import plotly.express as px
 import streamlit as st
+from streamlit.errors import StreamlitSecretNotFoundError
 from sklearn.compose import ColumnTransformer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score, roc_auc_score
@@ -207,6 +209,13 @@ def persist(frame, probabilities, explanations, source, bundle, metrics=None):
 
 def main():
     st.set_page_config(page_title="ChurnIQ", page_icon="◉", layout="wide", initial_sidebar_state="expanded")
+    try:
+        demo_setting = st.secrets.get("CHURNIQ_PUBLIC_DEMO")
+    except StreamlitSecretNotFoundError:
+        demo_setting = None
+    if demo_setting is None:
+        demo_setting = os.getenv("CHURNIQ_PUBLIC_DEMO", "false")
+    public_demo = str(demo_setting).strip().lower() in {"1", "true", "yes", "on"}
     st.markdown("""<style>
     @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
     :root{--ink:#172b39;--muted:#71818b;--teal:#178c79;--line:#e7eceb;--canvas:#f6f8f7}
@@ -232,7 +241,9 @@ def main():
         st.markdown('<div class="brand">◉ churniq</div>', unsafe_allow_html=True)
         page = st.radio("WORKSPACE", ["Overview", "Customers", "Batch scoring", "Model & data", "History"], label_visibility="visible")
         st.divider()
-        st.caption("Churn predictions · local workspace")
+        st.caption("Churn predictions · public demo" if public_demo else "Churn predictions · local workspace")
+        if public_demo:
+            st.info("Public demo: use synthetic/example profiles only. Inputs are not saved; batch uploads and model training are disabled.")
         bundle = load_model()
         is_demo = str(bundle.get("source", "")).startswith("Synthetic")
         st.caption(f"Model {bundle['version']} · {'Synthetic demo' if is_demo else 'Custom trained'}")
@@ -310,7 +321,11 @@ def main():
             p=bundle["pipeline"].predict_proba(row[FEATURES])[:,1]
             exp=explain_rows(row,bundle)
             to_save=row.copy();to_save["customerID"]=customer_id or "single-customer"
-            run_id,risks,ids=persist(to_save,p,exp,"Individual assessment",bundle)
+            if public_demo:
+                run_id="Session only"
+                risks=[risk_label(float(p[0]))]
+            else:
+                run_id,risks,ids=persist(to_save,p,exp,"Individual assessment",bundle)
             st.session_state["last_customer"]={"p":float(p[0]),"risk":risks[0],"exp":exp[0],"run":run_id,"row":row.iloc[0].to_dict()}
         if "last_customer" in st.session_state:
             result=st.session_state["last_customer"]
@@ -330,6 +345,9 @@ def main():
 
     elif page == "Batch scoring":
         hero("CSV WORKFLOW", "Batch scoring", "Upload a customer CSV, validate its schema, score the entire batch, and save results locally.")
+        if public_demo:
+            st.warning("Batch uploads are disabled in the public demo to prevent visitor data from being shared.")
+            st.stop()
         if is_demo: st.warning("The current model is synthetic demo-only. Refit on labeled data before using scores operationally.")
         st.markdown("Required columns: `"+"`, `".join(FEATURES)+"`. Optional: `customerID`. Categorical values must match the listed choices; unknown values are rejected.")
         with st.expander("Download a CSV template"):
@@ -365,6 +383,9 @@ def main():
 
     elif page == "Model & data":
         hero("MODEL MANAGEMENT", "Model & data", "Review validation performance, train on labeled customer history, and inspect local data storage.")
+        if public_demo:
+            st.warning("Model uploads and training are disabled in the public demo.")
+            st.stop()
         if is_demo: st.warning("Current model source: synthetic demo data. Scores are illustrative only.")
         m=bundle["metrics"]
         cols=st.columns(5)
@@ -399,6 +420,9 @@ def main():
 
     elif page == "History":
         hero("AUDIT TRAIL", "Scoring history", "Every completed prediction run is stored in the local SQLite database with the model version used.")
+        if public_demo:
+            st.info("History is disabled in public demo mode. Individual scores are kept only in the current browser session.")
+            st.stop()
         conn=connect();runs=pd.read_sql_query("SELECT * FROM runs ORDER BY created_at DESC",conn);conn.close()
         if runs.empty: st.info("No scoring runs have been saved yet.")
         else:
